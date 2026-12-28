@@ -8,6 +8,17 @@ const invalid: [string, string, string | null][] = [
   ['mixed-script', 'hикәя', 'һикәя'],
   ['mixed-script', 'ясаячаklar', null],
   ['mixed-script', 'Hикәя', null],
+  // Замена предлагается только целиком: все буквы после неё должны быть из алфавита.
+  ['mixed-script', 'Беpᴫеᴦе', null],
+  ['mixed-script', 'ҡapa', null],
+  // Чужие буквы находятся и без обычной латиницы.
+  ['mixed-script', 'Берᴫеге', null],
+  ['mixed-script', 'ᴦаилә', null],
+  ['mixed-script', 'Җɵмһүрият', null],
+  ['mixed-script', 'Сᴏʙет', null],
+  ['mixed-script', 'Cʙᴎт', null],
+  // Знак ударения не мешает автозамене.
+  ['mixed-script', 'hава\u0301', 'һава\u0301'],
   ['foreign-letters', 'термостағы', null],
   ['dash-spacing', 'Казан—башкала', ' — '],
   ['quotes', 'Ул "Идел" журналын укый', '«Идел»'],
@@ -37,6 +48,8 @@ for (const [rule, text, suggestion] of invalid) {
 
 const valid: [string, string][] = [
   ['mixed-script', 'SMSлар, WhatsAppта, XXнче, Xнчы, IT-компания'],
+  ['mixed-script', 'Башка\u0301н, термостағы, қазақ'],
+  ['mixed-script', 'об\u02BCєкт, її, Ђорђе, Љубав, Чӑваш, Ҫӗрпӳ'],
   ['dash-spacing', 'Мәскәү — Россиянең башкаласы, хатын-кыз'],
   ['quotes', '«Идел» журналы, 5" экран, "Hello" сүзе'],
   ['quotes', '«Ул “Идел” журналын укый»'],
