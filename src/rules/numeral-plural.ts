@@ -17,6 +17,12 @@ const NOT_PLURAL = /^(?:дол|бо|шу|теге|монда|анда)$/iu;
 /** «90 еллар», «30 яшьләр», «ун сәгатьләрдә» — приблизительное время и возраст. */
 const APPROXIMATE = /^(?:ел|яшь|сәгать)$/iu;
 
+/**
+ * «Ике еллыклар» (двулетние растения): в мерах времени и возраста с -лык/-лек числительное входит в слово
+ * и ничего не считает. Остальные слова на -лык/-лек («дәреслек», «сүзлек») проверяются как обычно.
+ */
+const MEASURE = /^(?:еллык|айлык|атналык|көнлек|сәгатьлек|минутлык|яшьлек)$/iu;
+
 export const numeralPlural: Rule = {
   id: 'numeral-plural',
   severity: 'warning',
@@ -26,6 +32,7 @@ export const numeralPlural: Rule = {
     for (const m of text.matchAll(PATTERN)) {
       const [whole, noun = '', stem = '', , ending] = m;
       if (NOT_PLURAL.test(stem) || APPROXIMATE.test(stem)) continue;
+      if (MEASURE.test(stem)) continue;
       yield {
         start: m.index,
         end: m.index + whole.length,
