@@ -18,11 +18,10 @@ const NOT_PLURAL = /^(?:дол|бо|шу|теге|монда|анда)$/iu;
 const APPROXIMATE = /^(?:ел|яшь|сәгать)$/iu;
 
 /**
- * «Ике еллыклар» (двулетние растения): числительное входит в слово с -лык/-лек и ничего не считает.
- * В корнях «балык», «халык», «бүлек», «ярлык» это не суффикс, их числительное считает как обычно.
+ * «Ике еллыклар» (двулетние растения): в мерах времени и возраста с -лык/-лек числительное входит в слово
+ * и ничего не считает. Остальные слова на -лык/-лек («дәреслек», «сүзлек») проверяются как обычно.
  */
-const DERIVED = /л[ые]к$/iu;
-const ROOT_WITH_LYK = /^(?:балык|халык|бүлек|ярлык)$/iu;
+const MEASURE = /^(?:еллык|айлык|атналык|көнлек|сәгатьлек|минутлык|яшьлек)$/iu;
 
 export const numeralPlural: Rule = {
   id: 'numeral-plural',
@@ -33,7 +32,7 @@ export const numeralPlural: Rule = {
     for (const m of text.matchAll(PATTERN)) {
       const [whole, noun = '', stem = '', , ending] = m;
       if (NOT_PLURAL.test(stem) || APPROXIMATE.test(stem)) continue;
-      if (DERIVED.test(stem) && !ROOT_WITH_LYK.test(stem)) continue;
+      if (MEASURE.test(stem)) continue;
       yield {
         start: m.index,
         end: m.index + whole.length,
