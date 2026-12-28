@@ -16,6 +16,14 @@ const TO_BACK: Record<string, string> = { ә: 'а', е: 'ы' };
 const SOFT_EXCEPTIONS = /^фирка$/iu;
 
 /**
+ * «Мәларен»: в названии с короткой «основой» «лар/ләр» чаще всего часть корня.
+ * Слово целиком заглавными так не распознать, поэтому оно проверяется.
+ */
+function looksLikeName(word: string, stem: string): boolean {
+  return stem.length <= 2 && /^\p{Lu}.*\p{Ll}/u.test(word);
+}
+
+/**
  * Судим только об основах, где ряд однозначен. «е», «и», «э», «я», «ю», «ь» встречаются
  * в заимствованиях обоих рядов («университетлар», «рольләр»), поэтому сами по себе не считаются.
  */
@@ -36,6 +44,7 @@ export const vowelHarmony: Rule = {
   *check(text) {
     for (const m of text.matchAll(PATTERN)) {
       const [word, stem = '', plural = '', ending = ''] = m;
+      if (looksLikeName(word, stem)) continue;
       const expected = harmonyOf(stem);
       const actual = /ә/i.test(plural) ? 'front' : 'back';
       if (!expected || expected === actual) continue;
