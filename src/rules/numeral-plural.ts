@@ -23,6 +23,23 @@ const APPROXIMATE = /^(?:ел|яшь|сәгать)$/iu;
  */
 const MEASURE = /^(?:еллык|айлык|атналык|көнлек|сәгатьлек|минутлык|яшьлек)$/iu;
 
+/**
+ * «64 балалар бакчасы»: считают сады, а не детей. Признак изафета — сразу за существительным
+ * стоит слово с принадлежностью 3-го лица, возможно с падежом: «бакчасы», «йортында», «төркемен».
+ */
+const NEXT_WORD = /[ \u00A0]+([\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*)/uy;
+const POSSESSED = /[ые](?:н|ның|нең|на|нә|нда|ндә|ннан|ннән)?$/u;
+
+/** Самые частые служебные слова и послелоги, которые кончаются так же: «биш кешеләр тарафыннан». */
+const NOT_POSSESSED =
+  /^(?:өчен|саен|генә|гына|кенә|кына|иде|инде|әле|тарафыннан|арасында|турында|янында|эчендә|дәвамында)$/u;
+
+function isIzafet(text: string, at: number): boolean {
+  NEXT_WORD.lastIndex = at;
+  const next = NEXT_WORD.exec(text)?.[1]?.toLowerCase();
+  return !!next && POSSESSED.test(next) && !NOT_POSSESSED.test(next);
+}
+
 export const numeralPlural: Rule = {
   id: 'numeral-plural',
   severity: 'warning',
@@ -33,6 +50,8 @@ export const numeralPlural: Rule = {
       const [whole, noun = '', stem = '', , ending] = m;
       if (NOT_PLURAL.test(stem) || APPROXIMATE.test(stem)) continue;
       if (MEASURE.test(stem)) continue;
+      // С падежом это уже не определение к следующему слову.
+      if (!ending && isIzafet(text, m.index + whole.length)) continue;
       yield {
         start: m.index,
         end: m.index + whole.length,
