@@ -16,6 +16,26 @@ const ALPHABET = /^[а-яА-ЯёЁәӘөӨүҮҗҖңҢһҺ]+$/u;
 // Знак ударения после гласной (в NFD между «е» и ударением может стоять диерезис «ё»).
 const STRESS = /(?<=[аеиоуыэюяәөү]\u0308?)[\u0300\u0301]/giu;
 const CYRILLIC = /\p{Script=Cyrillic}/u;
+// В чувашских текстах «ă ĕ ç ÿ» часто набирают латинскими знаками, это обычное письмо.
+const CHUVASH = /^[ăĕçÿĂĔÇŸ]$/u;
+/** Латинские цифры и похожие на них кириллические «Х», «С», «М», дальше строчный аффикс. */
+const ROMAN_WORD = /^([IVXLCDMХСМ]+)((?:[а-яёәөүҗңһ]\p{M}*)*)$/u;
+const ROMAN_NUMBER = /^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
+
+/** NFC: чувашская буква, записанная буквой со знаком, — та же буква. */
+function isChuvash(word: string): boolean {
+  return [...word.normalize('NFC')].every((ch) => !FOREIGN.test(ch) || CHUVASH.test(ch));
+}
+
+/** «ХVIII», «ХVIнчы»: римское число с кириллическими буквами; аффикс не меняется. */
+function fixRoman(word: string): string | undefined {
+  const [, head = '', affix = ''] = ROMAN_WORD.exec(word) ?? [];
+  // «Х», «С», «М» есть в обоих алфавитах («МСХ», «ХС»): без латинской «I» или «V»
+  // числом считаются только одни «Х».
+  if (!CYRILLIC.test(head) || !/[IV]|^[XХ]+$/.test(head)) return undefined;
+  const latin = head.replaceAll('Х', 'X').replaceAll('С', 'C').replaceAll('М', 'M');
+  return ROMAN_NUMBER.test(latin) ? latin + affix : undefined;
+}
 
 /** Ударение не считается; «й» и «ё» из буквы и знака собираются, прочие знаки дают чужую букву. */
 function isAlphabetic(word: string): boolean {
@@ -40,11 +60,14 @@ export const mixedScript: Rule = {
   *check(text) {
     for (const m of text.matchAll(WORD)) {
       const word = m[0];
-      if (!FOREIGN.test(word) || !CYRILLIC.test(word) || isLatinWordWithAffix(word)) continue;
+      if (!FOREIGN.test(word) || !CYRILLIC.test(word) || isChuvash(word)) continue;
+      // Раньше проверки аффикса: в «XIХ» кириллическая «Х» — не аффикс.
+      const roman = fixRoman(word);
+      if (roman === undefined && isLatinWordWithAffix(word)) continue;
       const letters = [...word];
-      const replaced = letters.map((ch) => LOOKALIKES[ch] ?? ch).join('');
+      const replaced = roman ?? letters.map((ch) => LOOKALIKES[ch] ?? ch).join('');
       // Частичная замена спрятала бы ошибку, поэтому предлагается только полная.
-      const complete = isAlphabetic(replaced);
+      const complete = roman !== undefined || isAlphabetic(replaced);
       const bad = [...new Set(letters.filter((ch) => FOREIGN.test(ch)))].join(', ');
       yield {
         start: m.index,
