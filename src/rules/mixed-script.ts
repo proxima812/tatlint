@@ -7,35 +7,50 @@ const LOOKALIKES: Record<string, string> = {
   A: 'А', B: 'В', C: 'С', E: 'Е', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х', Ə: 'Ә',
 };
 
-const LATIN = /\p{Script=Latin}/u;
+// Латиница и малые капители из «Фонетических расширений», среди них кириллическая «ᴫ» и греческая «ᴦ».
+const FOREIGN = /[\p{Script=Latin}\u1D00-\u1D2B]/u;
+// Буквы транскрипции латинскими словами не пишутся: «Cʙᴎт» — не слово с аффиксом.
+const PHONETIC = /[Ə\u0250-\u02AF\u1D00-\u1D2B]/u;
+/** Только русский и татарский алфавит. */
+const ALPHABET = /^[а-яА-ЯёЁәӘөӨүҮҗҖңҢһҺ]+$/u;
+// Знак ударения после гласной (в NFD между «е» и ударением может стоять диерезис «ё»).
+const STRESS = /(?<=[аеиоуыэюяәөү]\u0308?)[\u0300\u0301]/giu;
 const CYRILLIC = /\p{Script=Cyrillic}/u;
+
+/** Ударение не считается; «й» и «ё» из буквы и знака собираются, прочие знаки дают чужую букву. */
+function isAlphabetic(word: string): boolean {
+  return ALPHABET.test(word.normalize('NFD').replace(STRESS, '').normalize('NFC'));
+}
 
 /** «SMSлар», «WhatsAppта», «Xнчы»: латинское слово с татарским аффиксом написано верно. */
 function isLatinWordWithAffix(word: string): boolean {
-  const parts = /^(\p{Script=Latin}+)(\p{Script=Cyrillic}+)$/u.exec(word);
+  if (PHONETIC.test(word)) return false;
+  // NFC: «й» и «ё» из буквы и знака — обычные буквы аффикса.
+  const parts = /^(\p{Script=Latin}+)(\p{Script=Cyrillic}+)$/u.exec(word.normalize('NFC'));
   if (!parts) return false;
   const [, latin = '', affix = ''] = parts;
-  if (/[əƏ]/.test(latin)) return false;
   return latin.length >= 2 || (/^[IVXLCDM]$/.test(latin) && /^нч[ые]/.test(affix));
 }
 
 export const mixedScript: Rule = {
   id: 'mixed-script',
   severity: 'error',
-  description: 'Латинские буквы внутри кириллического слова',
+  description: 'Латинские и другие чужие буквы внутри кириллического слова',
   source: 'Татарский кириллический алфавит; docs/rules.md#mixed-script',
   *check(text) {
     for (const m of text.matchAll(WORD)) {
       const word = m[0];
-      if (!LATIN.test(word) || !CYRILLIC.test(word) || isLatinWordWithAffix(word)) continue;
+      if (!FOREIGN.test(word) || !CYRILLIC.test(word) || isLatinWordWithAffix(word)) continue;
       const letters = [...word];
-      const known = letters.every((ch) => !LATIN.test(ch) || ch in LOOKALIKES);
-      const bad = [...new Set(letters.filter((ch) => LATIN.test(ch)))].join(', ');
+      const replaced = letters.map((ch) => LOOKALIKES[ch] ?? ch).join('');
+      // Частичная замена спрятала бы ошибку, поэтому предлагается только полная.
+      const complete = isAlphabetic(replaced);
+      const bad = [...new Set(letters.filter((ch) => FOREIGN.test(ch)))].join(', ');
       yield {
         start: m.index,
         end: m.index + word.length,
-        message: `Латинские буквы в кириллическом слове: ${bad}`,
-        ...(known && { suggestion: letters.map((ch) => LOOKALIKES[ch] ?? ch).join(''), fixable: true }),
+        message: `Чужие буквы в кириллическом слове: ${bad}`,
+        ...(complete && { suggestion: replaced, fixable: true }),
       };
     }
   },
