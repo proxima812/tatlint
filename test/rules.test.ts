@@ -98,7 +98,6 @@ const invalid: [string, string, string | null][] = [
   ['hyphen-dash', 'Монда х - билгесез', null],
   ['punctuation-spacing', 'Йолдызлы , Юлдашлар', ','],
   ['punctuation-spacing', 'нигез салынган .', '.'],
-  ['punctuation-spacing', 'авыл (Казан) ; шәһәр', ';'],
   ['punctuation-spacing', '«Идел» !', '!'],
   ['punctuation-spacing', '1946 \u00A0?', '?'],
   ['punctuation-spacing', 'Лист , "Идел"', ','],
@@ -159,6 +158,7 @@ const valid: [string, string][] = [
   ['punctuation-spacing', 'сүз ... сүз … сүз .. сүз . . . сүз . …'],
   ['punctuation-spacing', 'файл .txt, .NET, саны .5 һәм ,5, a != b, SELECT ?item'],
   ['punctuation-spacing', 'сүз :) сүз ;) сүз ;-) сүз : сүз'],
+  ['punctuation-spacing', '— Москва ; Петроград : Гос. изд-во ; авыл (Казан) ; шәһәр'],
   ['punctuation-spacing', '( ) эш, [ ] эш, (  ), а ) эш, 1 ) эш, :( сүз, ( сүз'],
   ['punctuation-spacing', '(сүз: ) (, ) (Низамов, ) ( — сүз) ( ...)'],
   ['punctuation-spacing', 'сүз\n, сүз\n. (\nсүз\n) (сүз \nсүз )'],
@@ -266,6 +266,44 @@ test('punctuation-spacing --fix убирает только пробелы, по
   const fixed = fix('( сүз , сүз ) , (( 1946 )) !', { only });
   assert.equal(fixed, '(сүз, сүз), ((1946))!');
   assert.equal(fix(fixed, { only }), fixed);
+});
+
+test('punctuation-spacing --fix не трогает «;» в библиографическом описании', () => {
+  const only = ['punctuation-spacing'];
+  const text = '/ Я. Л. Окуневский ; С предисл. зам. нар. ком. — Москва ; Ленинград : Биомедгиз , 1922';
+  assert.equal(fix(text, { only }), text.replace(' ,', ','));
+});
+
+test('punctuation-spacing --fix не считает скобки смайликов парными', () => {
+  const only = ['punctuation-spacing'];
+  for (const text of [
+    'Начар :( ләкин яхшы :)',
+    'Начар :-( ләкин яхшы :-)',
+    'сүз ;( сүз сүз ;)',
+    'сүз =( сүз сүз =)',
+    '( сүз :) сүз',
+  ]) {
+    assert.equal(fix(text, { only }), text, text);
+  }
+  assert.equal(fix('а ( б :) в )', { only }), 'а (б :) в)');
+});
+
+test('punctuation-spacing --fix не делает из числа в начале строки пункт списка', () => {
+  const only = ['punctuation-spacing'];
+  const text = [
+    '2019 . Текст',
+    '  2019 \u00A0.',
+    '- 5 . сүз',
+    '* 5 . сүз',
+    '1. 5 . сүз',
+    '> 5 . сүз',
+    '>> - 5 . сүз',
+  ].join('\n');
+  for (const format of ['text', 'markdown'] as const) {
+    assert.equal(fix(text, { only, format }), text, format);
+    // Не в начале строки и не перед точкой пробел по-прежнему убирается.
+    assert.equal(fix('ел 2019 . Текст\n2019 , Текст', { only, format }), 'ел 2019. Текст\n2019, Текст');
+  }
 });
 
 test('markdown: punctuation-spacing не трогает код и ссылки и соседство с ними', () => {
