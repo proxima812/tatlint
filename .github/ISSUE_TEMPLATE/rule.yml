@@ -1,0 +1,15 @@
+name: Ошибка правила
+description: Ложное срабатывание или пропущенная ошибка
+body:
+  - type: dropdown
+    id: kind
+    attributes: { label: Что случилось, options: [Ложное срабатывание, Пропуск, Неверная замена, Сбой программы] }
+    validations: { required: true }
+  - type: textarea
+    id: text
+    attributes: { label: Текст, description: Самый короткий фрагмент, на котором видно проблему }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: Как должно быть и почему, description: Ссылка на правило, словарь или учебник, если есть }
+    validations: { required: true }

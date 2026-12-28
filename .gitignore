@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.scout/
+.DS_Store

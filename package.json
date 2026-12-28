@@ -1,0 +1,45 @@
+{
+  "name": "tatlint",
+  "version": "0.1.0",
+  "description": "Линтер текстов на татарском языке: буквы, кавычки, тире, сингармонизм, число",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "tatlint": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/proxima812/tatlint.git"
+  },
+  "keywords": [
+    "tatar",
+    "татар теле",
+    "linter",
+    "spelling",
+    "typography"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'test/*.test.ts'",
+    "check": "npm run typecheck && npm test && npm run build",
+    "scout": "node scripts/scout.ts",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}
