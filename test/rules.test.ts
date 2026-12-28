@@ -296,6 +296,29 @@ test('punctuation-spacing --fix не считает скобки смайлик�
   assert.equal(fix('а ( б :) в )', { only }), 'а (б :) в)');
 });
 
+test('punctuation-spacing --fix не приклеивает кавычку из двух запятых', () => {
+  const only = ['punctuation-spacing'];
+  for (const text of ['Ул ,,Идел" китабын укыган.', "Ул ,,Идел'' китабын", 'Ул ,,Идел“ китабын']) {
+    for (const format of ['text', 'markdown'] as const) assert.equal(fix(text, { only, format }), text, format);
+  }
+  // Одиночная запятая рядом по-прежнему исправляется.
+  assert.equal(fix('Ул , ,,Идел" китабы , диде', { only }), 'Ул, ,,Идел" китабы, диде');
+});
+
+test('punctuation-spacing --fix пропускает весь ряд скобок смайлика', () => {
+  const only = ['punctuation-spacing'];
+  for (const text of [
+    'Начар :(( ләкин яхшы :))',
+    'Начар :-(( ләкин :-))',
+    'Начар =((( ләкин ;)))',
+    '( сүз :))) сүз',
+  ]) {
+    assert.equal(fix(text, { only }), text, text);
+  }
+  // Ряд кончается на другом символе: дальше скобки снова парные.
+  assert.equal(fix(':(( ( сүз ) :)) ( сүз )', { only }), ':(( (сүз) :)) (сүз)');
+});
+
 test('punctuation-spacing --fix не делает из числа в начале строки пункт списка', () => {
   const only = ['punctuation-spacing'];
   const text = [

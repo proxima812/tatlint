@@ -11,13 +11,13 @@ const LINE_NUMBER = '^[ \\t]*(?:(?:>|[-*+]|\\d+[.)])[ \\t]*)*\\d+';
 /**
  * Пробелы перед знаком. Слева — слово, «)» или «»», поэтому замаскированный код не подходит.
  * Справа — пробел, конец текста, кавычка, скобка или другой знак: «.NET», «,5», «!=» пропускаются.
- * Не трогаются многоточие («...», «. . .») и точка после числа в начале строки:
- * без пробела «2019 . Текст» станет в Markdown пунктом списка.
+ * Не трогаются многоточие («...», «. . .»), первая запятая из двух (кавычка «,,») и точка после
+ * числа в начале строки: без пробела «2019 . Текст» станет в Markdown пунктом списка.
  * Точки с запятой здесь нет: в библиографическом описании она отбивается с двух сторон.
  */
 const BEFORE_MARK = new RegExp(
   `(?<=[\\p{L}\\p{M}\\p{Nd})»])${SPACE}+` +
-    `(?:\\.(?<!${LINE_NUMBER}${SPACE}+\\.)(?!${SPACE}*[.…])|[,!?])(?![^\\s»”",.;!?)—–])`,
+    `(?:\\.(?<!${LINE_NUMBER}${SPACE}+\\.)(?!${SPACE}*[.…])|,(?!,)|[!?])(?![^\\s»”",.;!?)—–])`,
   'gmu',
 );
 
@@ -26,15 +26,19 @@ const BEFORE_MARK = new RegExp(
 const AFTER_OPEN = new RegExp(`${SPACE}+(?=[^\\s),.:;=\\-—–―…${FILLER}])`, 'uy');
 const TEXT_END = new RegExp(`[^\\s(,:;=\\-—–―${FILLER}]`, 'u');
 const BLANK = new RegExp(SPACE);
-// Что стоит перед скобкой смайлика: «:(», «:-)», «;)», «=(».
+// Что стоит перед первой скобкой смайлика: «:(», «:-)», «;)», «=(».
 const EYES = /[:;=]-?$/;
 
 /** Пробелы внутри парных скобок одной строки. Скобки смайликов пар не образуют, остальные без пары — это «а )» или обрыв. */
 function* insideParentheses(text: string): Iterable<[start: number, end: number, suggestion: string]> {
   const open: number[] = [];
+  // Последняя скобка смайлика: такая же сразу за ней («:((», «:-)))») — тоже его часть.
+  let smiley = -2;
   for (const { 0: mark, index } of text.matchAll(/[()\n]/g)) {
     if (mark === '\n') open.length = 0;
-    else if (EYES.test(text.slice(Math.max(0, index - 2), index))) continue;
+    else if ((smiley === index - 1 && text[smiley] === mark) || EYES.test(text.slice(Math.max(0, index - 2), index))) {
+      smiley = index;
+    }
     else if (mark === '(') open.push(index);
     else {
       const start = open.pop();
