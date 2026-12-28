@@ -96,6 +96,17 @@ const invalid: [string, string, string | null][] = [
   // Одна буква только с одной стороны — не обозначения.
   ['hyphen-dash', '1928 елдан - Н.В. Склифосовский', null],
   ['hyphen-dash', 'Монда х - билгесез', null],
+  ['punctuation-spacing', 'Йолдызлы , Юлдашлар', ','],
+  ['punctuation-spacing', 'нигез салынган .', '.'],
+  ['punctuation-spacing', 'авыл (Казан) ; шәһәр', ';'],
+  ['punctuation-spacing', '«Идел» !', '!'],
+  ['punctuation-spacing', '1946 \u00A0?', '?'],
+  ['punctuation-spacing', 'Лист , "Идел"', ','],
+  ['punctuation-spacing', 'бара\u0301 ,', ','],
+  ['punctuation-spacing', 'премиясе ( 1946) — югары', '('],
+  ['punctuation-spacing', 'премиясе (1946 ) — югары', ')'],
+  ['punctuation-spacing', 'ислам ( "Islam")', '('],
+  ['punctuation-spacing', 'медале((31.07.1953) )', ')'],
   ['quotes', 'Ул "Идел" журналын укый', '«Идел»'],
   ['quotes', '“Идел”дә басылган', '«Идел»'],
   ['numeral-plural', 'Өстәлдә биш китаплар ята', 'биш китап'],
@@ -145,6 +156,13 @@ for (const [text, expected] of [
 }
 
 const valid: [string, string][] = [
+  ['punctuation-spacing', 'сүз ... сүз … сүз .. сүз . . . сүз . …'],
+  ['punctuation-spacing', 'файл .txt, .NET, саны .5 һәм ,5, a != b, SELECT ?item'],
+  ['punctuation-spacing', 'сүз :) сүз ;) сүз ;-) сүз : сүз'],
+  ['punctuation-spacing', '( ) эш, [ ] эш, (  ), а ) эш, 1 ) эш, :( сүз, ( сүз'],
+  ['punctuation-spacing', '(сүз: ) (, ) (Низамов, ) ( — сүз) ( ...)'],
+  ['punctuation-spacing', 'сүз\n, сүз\n. (\nсүз\n) (сүз \nсүз )'],
+  ['punctuation-spacing', 'http://example.com . ( http://example.com ) www.example.com ,'],
   ['foreign-letters', 'исем (баш. Башҡортостан Республикаһының атҡаҙанған мәҙәниәт хеҙмәткәре) — мактаулы исем'],
   ['foreign-letters', '(башк. Өфө), (каз. Қазақстан), (казакъ. Қазақ), (кырг. Кыргызстан, қ)'],
   ['foreign-letters', '(башкортча Өфө), (Казакъча: Қазақ), (рус. Уфа, баш. Өфө ҡалаһы)'],
@@ -243,6 +261,18 @@ test('hyphen-dash отмечает только дефис и не предла�
   assert.equal(fix('Казан - башкала'), 'Казан - башкала');
 });
 
+test('punctuation-spacing --fix убирает только пробелы, повторный запуск ничего не меняет', () => {
+  const only = ['punctuation-spacing'];
+  const fixed = fix('( сүз , сүз ) , (( 1946 )) !', { only });
+  assert.equal(fixed, '(сүз, сүз), ((1946))!');
+  assert.equal(fix(fixed, { only }), fixed);
+});
+
+test('markdown: punctuation-spacing не трогает код и ссылки и соседство с ними', () => {
+  const text = '`a , b` `x` . ( `x` ) сүз ,`x` [сүз](/a) . <br> , ( <br> )\n\n```\nсүз , ( a )\n```\n';
+  assert.deepEqual(lint(text, { format: 'markdown', only: ['punctuation-spacing'] }), []);
+});
+
 test('неизвестное правило — ошибка', () => {
   assert.throws(() => lint('', { only: ['nope'] }), /nope/);
 });
@@ -254,6 +284,9 @@ for (const [name, unit, format] of [
   ['тире после слов', 'аб —б ', 'text'],
   ['строки с тире', 'аб —б\n', 'text'],
   ['кавычки в «ёлочках»', '«"а" ', 'text'],
+  ['пробелы перед точками', 'а .б ', 'text'],
+  ['открытые скобки', '( ', 'text'],
+  ['пары скобок', '( а ) ', 'text'],
   ['латиница без пробелов', 'a', 'text'],
   ['точки и «@»', 'a.', 'text'],
   ['обратные апострофы', '`', 'markdown'],
@@ -271,6 +304,13 @@ for (const [name, unit, format] of [
 test('100 КБ проверяются быстро: пробелы перед тире', () => {
   const start = performance.now();
   lint(`${' '.repeat(100_000)}—а`);
+  assert.ok(performance.now() - start < 3000);
+});
+
+test('400 КБ пробелов в скобках проверяются быстро', () => {
+  const spaces = ' '.repeat(200_000);
+  const start = performance.now();
+  lint(`а${spaces}б(${spaces})`);
   assert.ok(performance.now() - start < 3000);
 });
 
