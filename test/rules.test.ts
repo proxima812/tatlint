@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fix, lint } from '../src/index.ts';
+import { mask } from '../src/mask.ts';
 
 /** [правило, текст, ожидаемая замена или null, если замены нет] */
 const invalid: [string, string, string | null][] = [
@@ -151,4 +152,43 @@ test('markdown: тире в коде и ссылках и после разме�
 
 test('неизвестное правило — ошибка', () => {
   assert.throws(() => lint('', { only: ['nope'] }), /nope/);
+});
+
+// Предел щедрый: квадратичный разбор на этих строках занимает от нескольких секунд до десятков.
+for (const [name, unit, format] of [
+  ['тире с пробелом после', 'а —б ', 'text'],
+  ['тире с пробелом до', 'а— б ', 'text'],
+  ['тире после слов', 'аб —б ', 'text'],
+  ['строки с тире', 'аб —б\n', 'text'],
+  ['кавычки в «ёлочках»', '«"а" ', 'text'],
+  ['латиница без пробелов', 'a', 'text'],
+  ['точки и «@»', 'a.', 'text'],
+  ['обратные апострофы', '`', 'markdown'],
+  ['тильды', '~', 'markdown'],
+  ['незакрытые комментарии', '<!--', 'markdown'],
+] as const) {
+  test(`100 КБ проверяются быстро: ${name}`, { timeout: 30_000 }, () => {
+    const text = unit.repeat(Math.ceil(100_000 / unit.length));
+    const start = performance.now();
+    lint(text, { format });
+    assert.ok(performance.now() - start < 3000);
+  });
+}
+
+test('100 КБ проверяются быстро: пробелы перед тире', () => {
+  const start = performance.now();
+  lint(`${' '.repeat(100_000)}—а`);
+  assert.ok(performance.now() - start < 3000);
+});
+
+test('адрес почты сразу после другого адреса тоже прячется', () => {
+  const text = 'a@b.com+hello@mail.ru сүз';
+  assert.equal(mask(text, 'text'), `${'\uFFFC'.repeat(21)} сүз`);
+});
+
+test('markdown: незакрытый комментарий не прячет текст', () => {
+  for (const text of ['<!-- "Идел"', '<!--> "Идел"', '<!---> "Идел"']) {
+    assert.equal(lint(text, { format: 'markdown', only: ['quotes'] }).length, 1);
+  }
+  assert.deepEqual(lint('<!----> <!-- "Идел" -->', { format: 'markdown' }), []);
 });
