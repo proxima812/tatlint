@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fix, lint } from '../src/index.ts';
+import { mask } from '../src/mask.ts';
 
 /** [правило, текст, ожидаемая замена или null, если замены нет] */
 const invalid: [string, string, string | null][] = [
@@ -28,6 +29,20 @@ const invalid: [string, string, string | null][] = [
   ['mixed-script', 'hи\u0306', 'һи\u0306'],
   ['mixed-script', 'бе\u0308pе\u0308\u0301за', 'бе\u0308ре\u0308\u0301за'],
   ['foreign-letters', 'термостағы', null],
+  // Без пометы языка скобки ничего не меняют.
+  ['foreign-letters', 'хәстәханә (7 нче ҡала)', null],
+  ['foreign-letters', 'закон (риза булмаган очраҡта)', null],
+  ['foreign-letters', 'Влах (җиңеп чыға)', null],
+  // Помета действует только до скобки или пометы другого языка.
+  ['foreign-letters', '(баш. Өфө) ҡала', null],
+  ['foreign-letters', '(баш. Өфө, тат. ҡала)', null],
+  ['foreign-letters', '(баш. Өфө; русча ҡала)', null],
+  // Незакрытая скобка не отключает правило.
+  ['foreign-letters', '(баш. сүзе\nшәһәр ҡала', null],
+  ['foreign-letters', '(баш. ҡала', null],
+  ['foreign-letters', '(баш. сүзе\nҡала)', null],
+  // «баш» не в начале части скобок — обычное слово.
+  ['foreign-letters', '(эшнең башы — баш. ҡала)', null],
   ['dash-spacing', 'Казан—башкала', ' — '],
   // Пробел только с одной стороны: добавляется недостающий.
   ['dash-spacing', 'Лас Харас (исп. Las Jaras)— Мексиканың торак пункты', ' —'],
@@ -42,6 +57,26 @@ const invalid: [string, string, string | null][] = [
   ['dash-spacing', 'Казан— “Идел”', ' —'],
   // Пункт списка со словом до тире — обычная строка.
   ['dash-spacing', '1) Казан —башкала', '— '],
+  ['hyphen-dash', 'стегозаврларның борынгысы - хуаянгозавр', null],
+  ['hyphen-dash', 'Аларның берселәре - стегозавр', null],
+  ['hyphen-dash', 'Василий Энгельгардт (1828-1915) - Россия астрономы', null],
+  ['hyphen-dash', '«Идел» - журнал', null],
+  ['hyphen-dash', 'Башкала - «Казан»', null],
+  ['hyphen-dash', 'Башкала - (Казан)', null],
+  ['hyphen-dash', '- Казан - башкала', null],
+  ['hyphen-dash', '1) Казан - башкала', null],
+  // Числительное только с одной стороны — не диапазон.
+  ['hyphen-dash', 'Аларның саны - биш', null],
+  ['hyphen-dash', 'Берсе - стегозавр', null],
+  ['hyphen-dash', 'Аның атасы - анатом', null],
+  // Парные слова и диапазоны тоже находятся: совет про дефис без пробелов для них верен.
+  ['hyphen-dash', 'Анда ике - өчкә кадәр кеше бар', null],
+  ['hyphen-dash', 'Алар бер - берсенә булыша', null],
+  ['hyphen-dash', 'хатын - кыз', null],
+  ['hyphen-dash', 'сентябрь - октябрь', null],
+  // Одна буква только с одной стороны — не обозначения.
+  ['hyphen-dash', '1928 елдан - Н.В. Склифосовский', null],
+  ['hyphen-dash', 'Монда х - билгесез', null],
   ['quotes', 'Ул "Идел" журналын укый', '«Идел»'],
   ['quotes', '“Идел”дә басылган', '«Идел»'],
   ['numeral-plural', 'Өстәлдә биш китаплар ята', 'биш китап'],
@@ -68,6 +103,12 @@ for (const [rule, text, suggestion] of invalid) {
 }
 
 const valid: [string, string][] = [
+  ['foreign-letters', 'исем (баш. Башҡортостан Республикаһының атҡаҙанған мәҙәниәт хеҙмәткәре) — мактаулы исем'],
+  ['foreign-letters', '(башк. Өфө), (каз. Қазақстан), (казакъ. Қазақ), (кырг. Кыргызстан, қ)'],
+  ['foreign-letters', '(башкортча Өфө), (Казакъча: Қазақ), (рус. Уфа, баш. Өфө ҡалаһы)'],
+  ['foreign-letters', '(рус. Уфа; башк. Өфө ҡалаһы, 1574), (укр. Київ, Львів)'],
+  ['foreign-letters', '(баш. Өфө (иҫке исеме) ҡалаһы)'],
+  ['foreign-letters', '(тат. Уфа, баш. Өфө ҡалаһы)'],
   ['mixed-script', 'SMSлар, WhatsAppта, XXнче, Xнчы, IT-компания'],
   ['mixed-script', 'Башка\u0301н, термостағы, қазақ'],
   ['mixed-script', 'SMSлаи\u0306, WhatsAppе\u0308'],
@@ -85,6 +126,15 @@ const valid: [string, string][] = [
   // Оборванная реплика перед закрывающей кавычкой.
   ['dash-spacing', '«Мин бит— », "Мин бит— ", “Мин бит— ”, „Мин бит— “'],
   ['dash-spacing', '«Мин бит— \u00A0»'],
+  // Маркеры списка, в том числе вложенные и с номером.
+  ['hyphen-dash', '- беренче\n  - икенче\n1) - өченче\nа) - дүртенче\nii) - бишенче\n(1) - алтынчы\n- [ ] - эш'],
+  // Рядом цифры, латиница или другая пунктуация, пробелы не те.
+  ['hyphen-dash', '1941 - 1945, Казан - 2005, XX - гасыр, Kazan - Казан, Шулай, - диде. Кем? - диде'],
+  ['hyphen-dash', 'хатын-кыз, Казан -башкала, Казан- башкала, Казан  -  башкала, Казан -\nбашкала, Казан — башкала'],
+  // Однобуквенные обозначения, в том числе с комбинируемым знаком.
+  ['hyphen-dash', 'Формула: а - б - в. Монда х - у, и\u0306 - а аваз'],
+  // Таблицы.
+  ['hyphen-dash', '| Казан - башкала | шәһәр |\nКазан - башкала | шәһәр'],
   ['quotes', '«Идел» журналы, 5" экран, "Hello" сүзе'],
   ['quotes', '«Ул “Идел” журналын укый»'],
   ['numeral-plural', 'биш китап, йөз доллар, мең долларга, ун сәгатьләрдә'],
@@ -131,6 +181,57 @@ test('markdown: тире в коде и ссылках и после разме�
   assert.deepEqual(lint(text, { format: 'markdown', only: ['dash-spacing'] }), []);
 });
 
+test('markdown: дефис в коде не проверяется', () => {
+  const text = '`Казан - башкала`\n\n```\nКазан - башкала\n```\n';
+  assert.deepEqual(lint(text, { format: 'markdown', only: ['hyphen-dash'] }), []);
+});
+
+test('hyphen-dash отмечает только дефис и не предлагает замену', () => {
+  const [f] = lint('Казан - башкала', { only: ['hyphen-dash'] });
+  assert.deepEqual([f?.column, f?.text, f?.severity, f?.suggestion, f?.fixable], [7, '-', 'warning', undefined, undefined]);
+  assert.match(f?.message ?? '', /тире.*дефис без пробелов/);
+  assert.equal(fix('Казан - башкала'), 'Казан - башкала');
+});
+
 test('неизвестное правило — ошибка', () => {
   assert.throws(() => lint('', { only: ['nope'] }), /nope/);
+});
+
+// Предел щедрый: квадратичный разбор на этих строках занимает от нескольких секунд до десятков.
+for (const [name, unit, format] of [
+  ['тире с пробелом после', 'а —б ', 'text'],
+  ['тире с пробелом до', 'а— б ', 'text'],
+  ['тире после слов', 'аб —б ', 'text'],
+  ['строки с тире', 'аб —б\n', 'text'],
+  ['кавычки в «ёлочках»', '«"а" ', 'text'],
+  ['латиница без пробелов', 'a', 'text'],
+  ['точки и «@»', 'a.', 'text'],
+  ['обратные апострофы', '`', 'markdown'],
+  ['тильды', '~', 'markdown'],
+  ['незакрытые комментарии', '<!--', 'markdown'],
+] as const) {
+  test(`400 КБ проверяются быстро: ${name}`, { timeout: 30_000 }, () => {
+    const text = unit.repeat(Math.ceil(400_000 / unit.length));
+    const start = performance.now();
+    lint(text, { format });
+    assert.ok(performance.now() - start < 3000);
+  });
+}
+
+test('100 КБ проверяются быстро: пробелы перед тире', () => {
+  const start = performance.now();
+  lint(`${' '.repeat(100_000)}—а`);
+  assert.ok(performance.now() - start < 3000);
+});
+
+test('адрес почты сразу после другого адреса тоже прячется', () => {
+  const text = 'a@b.com+hello@mail.ru сүз';
+  assert.equal(mask(text, 'text'), `${'\uFFFC'.repeat(21)} сүз`);
+});
+
+test('markdown: незакрытый комментарий не прячет текст', () => {
+  for (const text of ['<!-- "Идел"', '<!--> "Идел"', '<!---> "Идел"']) {
+    assert.equal(lint(text, { format: 'markdown', only: ['quotes'] }).length, 1);
+  }
+  assert.deepEqual(lint('<!----> <!-- "Идел" -->', { format: 'markdown' }), []);
 });

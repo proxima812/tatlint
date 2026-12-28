@@ -5,6 +5,18 @@ import type { Finding, LintOptions } from './types.ts';
 export { rules };
 export type { Finding, Format, LintOptions, Match, Rule, Severity } from './types.ts';
 
+/** Номер строки с нуля: двоичный поиск последнего начала строки не дальше позиции. */
+function lineAt(lineStarts: number[], at: number): number {
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (lineStarts[middle]! <= at) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
 function selectRules({ only, disable = [] }: LintOptions) {
   for (const id of [...(only ?? []), ...disable]) {
     if (!rules.some((r) => r.id === id)) throw new RangeError(`Неизвестное правило: ${id}`);
@@ -20,8 +32,7 @@ export function lint(text: string, options: LintOptions = {}): Finding[] {
 
   const findings = selected.flatMap((rule) =>
     [...rule.check(masked)].map((match) => {
-      let line = lineStarts.findLastIndex((start) => start <= match.start);
-      if (line < 0) line = 0;
+      const line = lineAt(lineStarts, match.start);
       return {
         ...match,
         ruleId: rule.id,
