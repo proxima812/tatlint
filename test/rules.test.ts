@@ -38,7 +38,11 @@ const invalid: [string, string, string | null][] = [
   ['mixed-script', 'ХVIнчы', 'XVIнчы'],
   ['mixed-script', 'XIХ', 'XIX'],
   ['mixed-script', 'XХ', 'XX'],
-  ['mixed-script', 'МCМLXXнче', 'MCMLXXнче'],
+  ['mixed-script', 'XХнче', 'XXнче'],
+  // Без латинской «I» или «V» на латиницу меняется только число из одних «Х».
+  ['mixed-script', 'МCМLXXнче', null],
+  ['mixed-script', 'СD', null],
+  ['mixed-script', 'ХL', null],
   // Неправильная запись числа: замены нет.
   ['mixed-script', 'ХIIII', null],
   // Из одних «С» и «М» может быть и сокращение: остаётся замена на кириллицу.
@@ -124,6 +128,19 @@ for (const [rule, text, suggestion] of invalid) {
     const found = lint(text, { only: [rule] });
     assert.equal(found.length, 1);
     assert.equal(found[0]?.suggestion ?? null, suggestion);
+  });
+}
+
+// Сокращения с одной латинской буквой: --fix возвращает их к кириллице.
+for (const [text, expected] of [
+  ['MСХ РФ', 'МСХ РФ'],
+  ['CХ институты', 'СХ институты'],
+  ['ХC', 'ХС'],
+  ['XС', 'ХС'],
+  ['MСХның', 'МСХның'],
+] as const) {
+  test(`mixed-script --fix не переводит сокращение в латиницу: ${text}`, () => {
+    assert.equal(fix(text, { only: ['mixed-script'] }), expected);
   });
 }
 

@@ -30,8 +30,9 @@ function isChuvash(word: string): boolean {
 /** «ХVIII», «ХVIнчы»: римское число с кириллическими буквами; аффикс не меняется. */
 function fixRoman(word: string): string | undefined {
   const [, head = '', affix = ''] = ROMAN_WORD.exec(word) ?? [];
-  // Из одних «С» и «М» бывают и сокращения («СМ»), поэтому нужен другой знак.
-  if (!CYRILLIC.test(head) || !/[IVXХLD]/.test(head)) return undefined;
+  // «Х», «С», «М» есть в обоих алфавитах («МСХ», «ХС»): без латинской «I» или «V»
+  // числом считаются только одни «Х».
+  if (!CYRILLIC.test(head) || !/[IV]|^[XХ]+$/.test(head)) return undefined;
   const latin = head.replaceAll('Х', 'X').replaceAll('С', 'C').replaceAll('М', 'M');
   return ROMAN_NUMBER.test(latin) ? latin + affix : undefined;
 }
