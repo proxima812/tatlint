@@ -165,6 +165,17 @@ const invalid: [string, string, string | null][] = [
   ['vowel-harmony', 'гастролләрендә', null],
   ['vowel-harmony', 'журналләр', null],
   ['vowel-harmony', 'күллар', 'күлләр'],
+  ['missing-letters', 'белэн', 'белән'],
+  ['missing-letters', 'куп', 'күп'],
+  ['missing-letters', 'иту', 'итү'],
+  ['missing-letters', 'килэ', 'килә'],
+  ['missing-letters', 'биру', 'бирү'],
+  ['missing-letters', 'елнын', 'елның'],
+  ['missing-letters', 'идарэ', 'идарә'],
+  ['missing-letters', 'хэм', 'һәм'],
+  ['missing-letters', 'сонгы', 'соңгы'],
+  ['missing-letters', 'вулысның куп өлеше', 'күп'],
+  ['missing-letters', '«килэ», диде', 'килә'],
 ];
 
 for (const [rule, text, suggestion] of invalid) {
@@ -264,6 +275,15 @@ const valid: [string, string][] = [
   ['numeral-suffix', 'А5га, ½5га'],
   // Слова, которые только начинаются так же.
   ['numeral-suffix', '5гасыр, 5данә, 5ларингит, 6-нәрсә'],
+  // Обычные татарские, русские и киргизские слова.
+  ['missing-letters', 'яна, ана, мактап, кон, тон, уку, сон, хам, гена, тел, кош, анын'],
+  // Отклонённые формы: есть в других языках или сомнительны.
+  ['missing-letters', 'идара, белан, мэр, рэп, вэнь, кератэктомия'],
+  // Заглавные: имена и сокращения.
+  ['missing-letters', 'Биру, Белэн, КУП, ИТУ, Хэм, куП'],
+  // Часть другого слова, через дефис, рядом с цифрой или комбинируемым знаком.
+  ['missing-letters', 'купер, скуп, ситуация, иту\u0301, ку\u0306п, куп5, 5куп, куп-куп, хэм-радио, Очен-Яун'],
+  ['missing-letters', 'бер\u2010куп, куп\u2011тә, ку\u00ADиту, http://example.com/куп'],
 ];
 
 for (const [rule, text] of valid) {
@@ -271,6 +291,19 @@ for (const [rule, text] of valid) {
     assert.deepEqual(lint(text, { only: [rule] }), []);
   });
 }
+
+test('missing-letters: warning с заменой, но без автоисправления', () => {
+  const [f] = lint('сызык белэн', { only: ['missing-letters'] });
+  assert.deepEqual([f?.severity, f?.suggestion, f?.fixable], ['warning', 'белән', undefined]);
+  assert.equal(fix('сызык белэн', { only: ['missing-letters'] }), 'сызык белэн');
+});
+
+test('missing-letters: длинные строки проверяются быстро', () => {
+  const start = performance.now();
+  lint('куп'.repeat(100_000), { only: ['missing-letters'] });
+  lint('куп '.repeat(100_000), { only: ['missing-letters'] });
+  assert.ok(performance.now() - start < 3000);
+});
 
 test('markdown: код, ссылки и front matter не проверяются', () => {
   const text = '---\ntitle: "Идел"\n---\n\n`"Идел"` [сүз](/"Идел")\n\n```\n"Идел"\n```\n\n<a title="Идел">сүз</a>\n';

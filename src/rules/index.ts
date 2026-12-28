@@ -8,8 +8,9 @@ import { quotes } from './quotes.ts';
 import { numeralPlural } from './numeral-plural.ts';
 import { vowelHarmony } from './vowel-harmony.ts';
 import { numeralSuffix } from './numeral-suffix.ts';
+import { missingLetters } from './missing-letters.ts';
 
 export const rules: readonly Rule[] = [
   mixedScript, foreignLetters, dashSpacing, hyphenDash, punctuationSpacing, quotes,
-  numeralPlural, vowelHarmony, numeralSuffix,
+  numeralPlural, vowelHarmony, numeralSuffix, missingLetters,
 ];
