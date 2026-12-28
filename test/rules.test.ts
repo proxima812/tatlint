@@ -19,6 +19,14 @@ const invalid: [string, string, string | null][] = [
   ['mixed-script', 'Cʙᴎт', null],
   // Знак ударения не мешает автозамене.
   ['mixed-script', 'hава\u0301', 'һава\u0301'],
+  ['mixed-script', 'hава\u0300', 'һава\u0300'],
+  // Другие знаки меняют букву: «кӓләм», «сӧз», «бас̧ма» — не татарские слова.
+  ['mixed-script', 'кa\u0308ләм', null],
+  ['mixed-script', 'сo\u0308з', null],
+  ['mixed-script', 'бac\u0327ма', null],
+  // «й» и «ё» из буквы и знака — обычные буквы, в том числе под ударением.
+  ['mixed-script', 'hи\u0306', 'һи\u0306'],
+  ['mixed-script', 'бе\u0308pе\u0308\u0301за', 'бе\u0308ре\u0308\u0301за'],
   ['foreign-letters', 'термостағы', null],
   ['dash-spacing', 'Казан—башкала', ' — '],
   ['quotes', 'Ул "Идел" журналын укый', '«Идел»'],
@@ -49,6 +57,7 @@ for (const [rule, text, suggestion] of invalid) {
 const valid: [string, string][] = [
   ['mixed-script', 'SMSлар, WhatsAppта, XXнче, Xнчы, IT-компания'],
   ['mixed-script', 'Башка\u0301н, термостағы, қазақ'],
+  ['mixed-script', 'SMSлаи\u0306, WhatsAppе\u0308'],
   ['mixed-script', 'об\u02BCєкт, її, Ђорђе, Љубав, Чӑваш, Ҫӗрпӳ'],
   ['dash-spacing', 'Мәскәү — Россиянең башкаласы, хатын-кыз'],
   ['quotes', '«Идел» журналы, 5" экран, "Hello" сүзе'],
