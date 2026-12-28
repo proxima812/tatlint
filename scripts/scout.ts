@@ -1,19 +1,20 @@
 /**
  * Прогоняет линтер по случайным статьям татарской Википедии и печатает находки с контекстом.
  * Тексты кешируются в .scout/ и в репозиторий не попадают.
- * Сбор новых статей ограничен по времени (--budget, секунды): Википедия режет частые запросы.
+ * Статьи берутся по 50 за запрос, поэтому сбор занимает секунды и не упирается в лимиты.
  *
- *   npm run scout                      новые статьи, сколько успеет за минуту
+ *   npm run scout                      новые статьи
  *   npm run scout -- --cached          все статьи из кеша, без сети
  *   npm run scout -- --title "Казан" --only vowel-harmony
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { lint } from '../src/index.ts';
+import { wikitextToPlain } from './wikitext.ts';
 
 const { values } = parseArgs({
   options: {
-    count: { type: 'string', default: '40' },
+    count: { type: 'string', default: '150' },
     budget: { type: 'string', default: '55' },
     cached: { type: 'boolean' },
     title: { type: 'string', multiple: true },
@@ -22,78 +23,89 @@ const { values } = parseArgs({
   },
 });
 
-interface Page { title: string; length?: number; extract?: string }
+interface Article { title: string; text: string }
+interface Page { title: string; length?: number; revisions?: { slots: { main: { content?: string } } }[] }
 
+const BATCH = 50;
 const deadline = Date.now() + Number(values.budget) * 1000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function query(params: Record<string, string>): Promise<Page[]> {
-  const url = new URL('https://tt.wikipedia.org/w/api.php');
-  url.search = new URLSearchParams({
-    action: 'query', format: 'json', formatversion: '2', maxlag: '5', ...params,
-  }).toString();
-  let res = await fetch(url, { headers: { 'user-agent': 'tatlint-scout/0.1' } });
-  for (let attempt = 1; res.status === 429 && attempt <= 4; attempt++) {
-    const wait = Number(res.headers.get('retry-after')) || attempt * 10;
-    if (Date.now() + wait * 1000 > deadline) break;
-    console.error(`Википедия просит подождать ${wait} с`);
-    await sleep(wait * 1000);
-    res = await fetch(url, { headers: { 'user-agent': 'tatlint-scout/0.1' } });
-  }
+  const res = await fetch('https://tt.wikipedia.org/w/api.php', {
+    method: 'POST',
+    headers: { 'user-agent': 'tatlint-scout/0.1' },
+    body: new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', maxlag: '5', ...params }),
+    signal: AbortSignal.timeout(25_000),
+  });
   if (!res.ok) throw new Error(`Википедия ответила ${res.status}`);
-  const body = (await res.json()) as { query?: { pages?: Page[] } };
+  const body = (await res.json()) as { query?: { pages?: Page[] }; error?: { info: string } };
+  if (body.error) throw new Error(`Википедия отказала: ${body.error.info}`);
   return body.query?.pages ?? [];
 }
 
-/** Полный текст API отдаёт только по одной статье, поэтому между запросами пауза. */
-async function extracts(titles: string[]): Promise<Page[]> {
-  const pages: Page[] = [];
-  for (const title of titles) {
-    if (Date.now() > deadline) break;
+async function fetchArticles(titles: string[]): Promise<Article[]> {
+  const articles: Article[] = [];
+  for (let i = 0; i < titles.length && Date.now() < deadline; i += BATCH) {
+    if (i > 0) await sleep(1500);
     try {
-      pages.push(...(await query({ prop: 'extracts', explaintext: '1', titles: title })));
+      const pages = await query({
+        prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: titles.slice(i, i + BATCH).join('|'),
+      });
+      for (const p of pages) {
+        const text = wikitextToPlain(p.revisions?.[0]?.slots.main.content ?? '');
+        if (text) articles.push({ title: p.title, text });
+      }
     } catch (error) {
-      if (pages.length === 0) throw error;
+      if (articles.length === 0) throw error;
       console.error(`Сбор остановлен: ${(error as Error).message}`);
       break;
     }
-    await sleep(1000);
   }
-  return pages;
+  return articles;
 }
 
-/** Короткие заготовки про реки и сёла однотипны и ничего не проверяют, берём статьи от 6 КБ. */
+/** Короткие заготовки однотипны и ничего не проверяют, берём статьи от 5 КБ. */
 async function randomTitles(count: number): Promise<string[]> {
   const titles = new Set<string>();
-  for (let i = 0; i < 10 && titles.size < count; i++) {
+  while (titles.size < count && Date.now() < deadline) {
     const batch = await query({ generator: 'random', grnnamespace: '0', grnlimit: '500', prop: 'info' });
-    for (const p of batch) if ((p.length ?? 0) > 6000) titles.add(p.title);
-    await sleep(1000);
+    for (const p of batch) if ((p.length ?? 0) > 5000) titles.add(p.title);
+    await sleep(1500);
   }
   return [...titles].slice(0, count);
 }
 
 mkdirSync('.scout', { recursive: true });
-const pages: Page[] = values.cached
+const articles: Article[] = values.cached
   ? readdirSync('.scout')
       .filter((name) => name.endsWith('.txt'))
-      .map((name) => ({ title: name.slice(0, -4), extract: readFileSync(`.scout/${name}`, 'utf8') }))
-  : await extracts(values.title ?? (await randomTitles(Number(values.count))));
+      .map((name) => ({ title: name.slice(0, -4), text: readFileSync(`.scout/${name}`, 'utf8') }))
+  : await fetchArticles(values.title ?? (await randomTitles(Number(values.count))));
 
-const byRule = new Map<string, string[]>();
+interface Group { line: string; count: number }
+const byRule = new Map<string, Map<string, Group>>();
 let words = 0;
-for (const { title, extract = '' } of pages) {
-  if (!values.cached) writeFileSync(`.scout/${title.replace(/[/\\:]/g, '_').slice(0, 80)}.txt`, extract);
-  words += extract.match(/\p{L}+/gu)?.length ?? 0;
-  for (const f of lint(extract, values.only ? { only: values.only } : {})) {
-    const context = extract.slice(Math.max(0, f.start - 40), f.end + 40).replace(/\s+/g, ' ');
-    const line = `[${title}] ${f.text}${f.suggestion ? ` → ${f.suggestion}` : ''}\n      …${context}…`;
-    byRule.set(f.ruleId, [...(byRule.get(f.ruleId) ?? []), line]);
+for (const { title, text } of articles) {
+  if (!values.cached) writeFileSync(`.scout/${title.replace(/[/\\:]/g, '_').slice(0, 80)}.txt`, text);
+  words += text.match(/\p{L}+/gu)?.length ?? 0;
+  for (const f of lint(text, values.only ? { only: values.only } : {})) {
+    // Статьи, созданные ботом по шаблону, дают десятки одинаковых находок: показываем одну.
+    const key = `${f.text}|${text.slice(f.end, f.end + 12)}`;
+    const groups = byRule.get(f.ruleId) ?? new Map<string, Group>();
+    byRule.set(f.ruleId, groups);
+    const known = groups.get(key);
+    if (known) { known.count++; continue; }
+    const context = text.slice(Math.max(0, f.start - 40), f.end + 40).replace(/\s+/g, ' ');
+    const hint = f.suggestion === undefined ? '' : ` → ${f.suggestion}`;
+    groups.set(key, { count: 1, line: `[${title}] ${f.text}${hint}\n      …${context}…` });
   }
 }
 
-console.log(`Статей: ${pages.length}, слов: ${words}`);
-for (const [id, lines] of byRule) {
-  console.log(`\n## ${id}: ${lines.length}`);
-  for (const line of lines.slice(0, Number(values.limit))) console.log(`  - ${line}`);
+console.log(`Статей: ${articles.length}, слов: ${words}`);
+for (const [id, groups] of byRule) {
+  const all = [...groups.values()].sort((a, b) => b.count - a.count);
+  console.log(`\n## ${id}: ${all.reduce((n, g) => n + g.count, 0)}, разных: ${all.length}`);
+  for (const { line, count } of all.slice(0, Number(values.limit))) {
+    console.log(`  - ${count > 1 ? `×${count} ` : ''}${line}`);
+  }
 }
