@@ -33,6 +33,14 @@ function harmonyOf(stem: string): 'front' | 'back' | undefined {
   return undefined;
 }
 
+/**
+ * «гастролләр»: чаще потерян мягкий знак («гастрольләр»), чем перепутан аффикс («журналлар»).
+ * По форме это не отличить, поэтому замену не подсказываем.
+ */
+function mayHaveLostSoftSign(stem: string, actual: 'front' | 'back'): boolean {
+  return actual === 'front' && /л$/iu.test(stem);
+}
+
 export const vowelHarmony: Rule = {
   id: 'vowel-harmony',
   severity: 'error',
@@ -45,12 +53,13 @@ export const vowelHarmony: Rule = {
       const expected = harmonyOf(stem);
       const actual = /ә/i.test(plural) ? 'front' : 'back';
       if (!expected || expected === actual) continue;
-      yield {
-        start: m.index,
-        end: m.index + word.length,
-        message: `Основа ${expected === 'front' ? 'мягкая' : 'твёрдая'}, а аффикс ${actual === 'front' ? 'мягкий' : 'твёрдый'}`,
-        suggestion: stem + toHarmony(plural + ending, expected),
-      };
+      const message = `Основа ${expected === 'front' ? 'мягкая' : 'твёрдая'}, а аффикс ${actual === 'front' ? 'мягкий' : 'твёрдый'}`;
+      const position = { start: m.index, end: m.index + word.length };
+      if (mayHaveLostSoftSign(stem, actual)) {
+        yield { ...position, message: `${message}; возможно, в основе пропущен «ь»` };
+      } else {
+        yield { ...position, message, suggestion: stem + toHarmony(plural + ending, expected) };
+      }
     }
   },
 };
