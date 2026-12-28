@@ -13,3 +13,17 @@ export const ROMAN_MARKER = /^\s*[ivxl]+[.)]/iu;
 
 /** Слово целиком: буквы любой письменности с комбинируемыми знаками. */
 export const WORD = /[\p{L}\p{M}]+/gu;
+
+const TO_FRONT: Record<string, string> = { а: 'ә', ы: 'е' };
+const TO_BACK: Record<string, string> = { ә: 'а', е: 'ы' };
+
+/** Переводит гласные аффикса в нужный ряд, сохраняя регистр. */
+export function toHarmony(affix: string, harmony: 'front' | 'back'): string {
+  const map = harmony === 'front' ? TO_FRONT : TO_BACK;
+  return [...affix]
+    .map((ch) => {
+      const swapped = map[ch.toLowerCase()];
+      return swapped ? (ch === ch.toLowerCase() ? swapped : swapped.toUpperCase()) : ch;
+    })
+    .join('');
+}

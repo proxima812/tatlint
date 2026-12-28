@@ -1,13 +1,10 @@
 import type { Rule } from '../types.ts';
-import { CASE_ENDINGS, POSSESSIVE_ENDINGS } from '../tatar.ts';
+import { CASE_ENDINGS, POSSESSIVE_ENDINGS, toHarmony } from '../tatar.ts';
 
 const PATTERN = new RegExp(
   `(?<![\\p{L}\\p{M}\\p{N}])(\\p{Script=Cyrillic}{2,}?)(лар|ләр|(?<=[мнң])(?:нар|нәр))((?:${POSSESSIVE_ENDINGS}|${CASE_ENDINGS})?)(?![\\p{L}\\p{M}])`,
   'giu',
 );
-
-const TO_FRONT: Record<string, string> = { а: 'ә', ы: 'е' };
-const TO_BACK: Record<string, string> = { ә: 'а', е: 'ы' };
 
 /**
  * Основы, которые выглядят твёрдыми, но принимают мягкий аффикс. Общего признака нет,
@@ -48,18 +45,11 @@ export const vowelHarmony: Rule = {
       const expected = harmonyOf(stem);
       const actual = /ә/i.test(plural) ? 'front' : 'back';
       if (!expected || expected === actual) continue;
-      const map = expected === 'front' ? TO_FRONT : TO_BACK;
-      const fixed = [...(plural + ending)]
-        .map((ch) => {
-          const swapped = map[ch.toLowerCase()];
-          return swapped ? (ch === ch.toLowerCase() ? swapped : swapped.toUpperCase()) : ch;
-        })
-        .join('');
       yield {
         start: m.index,
         end: m.index + word.length,
         message: `Основа ${expected === 'front' ? 'мягкая' : 'твёрдая'}, а аффикс ${actual === 'front' ? 'мягкий' : 'твёрдый'}`,
-        suggestion: stem + fixed,
+        suggestion: stem + toHarmony(plural + ending, expected),
       };
     }
   },
