@@ -5,6 +5,28 @@ import { mask } from '../src/mask.ts';
 
 /** [правило, текст, ожидаемая замена или null, если замены нет] */
 const invalid: [string, string, string | null][] = [
+  ['numeral-suffix', '1945га хәтле', '1945гә'],
+  ['numeral-suffix', '1945-нчы', '1945-нче'],
+  ['numeral-suffix', '1945\u2011нчы', '1945\u2011нче'],
+  ['numeral-suffix', '1945 нчы', '1945 нче'],
+  ['numeral-suffix', '1945\u00A0нчы', '1945\u00A0нче'],
+  ['numeral-suffix', '1946нче', '1946нчы'],
+  ['numeral-suffix', '9дә', '9да'],
+  ['numeral-suffix', '1940тә', '1940та'],
+  ['numeral-suffix', '1950дан', '1950дән'],
+  ['numeral-suffix', '1900нан', '1900нән'],
+  ['numeral-suffix', '2000ның', '2000нең'],
+  ['numeral-suffix', '100000ка', '100000кә'],
+  ['numeral-suffix', '10не', '10ны'],
+  ['numeral-suffix', '30ләр', '30лар'],
+  ['numeral-suffix', '1945НЧЫ', '1945НЧЕ'],
+  // После «лар» — окончания: ряд меняется вместе с аффиксом.
+  ['numeral-suffix', '1945ларда', '1945ләрдә'],
+  ['numeral-suffix', '1945-нарның', '1945-нәрнең'],
+  // После «нчы/нче» остальное слово не разбирается; замену даём, только если оно — окончание.
+  ['numeral-suffix', '5нчыдан', '5нчедән'],
+  ['numeral-suffix', '5нчылык', null],
+  ['numeral-suffix', '1945-46нче', '46нчы'],
   ['mixed-script', 'бу һəм теге', 'һәм'],
   ['mixed-script', 'hикәя', 'һикәя'],
   ['mixed-script', 'ясаячаklar', null],
@@ -223,6 +245,18 @@ const valid: [string, string][] = [
   ['vowel-harmony', 'Мәларен күленең ярында, Өйлар'],
   ['vowel-harmony', 'университетлар, рольләр, сәгатьләр, дөньялар, шигырьләр, доллар, алар'],
   ['vowel-harmony', 'сәяси фиркаләр, Фиркаләре, фиркаләрнең, фиркаләрендә, ФИРКАЛӘРГӘ, фиркалар'],
+  // Ряд уже верный (остальное слово не проверяется).
+  ['numeral-suffix', '1945гә, 1946га, 1940та, 1950дә, 2000дә, 5нчедән, 6нчы, 30ларда, 100дән, 45000гә'],
+  // Через пробел берётся только «нчы/нче»: гектары и частицы.
+  ['numeral-suffix', '5 га, 5 да, 6 дә, 5 та, 5 - га'],
+  // Дроби, время, номера.
+  ['numeral-suffix', '3,5га, 3.5га, 1/5га, 1⁄5га, 9:45да, 10’500га, 10\'500га'],
+  // Ноль, группа «000» и миллионы.
+  ['numeral-suffix', '0га, 05га, 1 000 000 нчы, 25 000га, 1000000нчы, 3000000га'],
+  // Цифры внутри обозначения.
+  ['numeral-suffix', 'А5га, ½5га'],
+  // Слова, которые только начинаются так же.
+  ['numeral-suffix', '5гасыр, 5данә, 5ларингит, 6-нәрсә'],
 ];
 
 for (const [rule, text] of valid) {
@@ -340,6 +374,26 @@ test('punctuation-spacing --fix не делает из числа в начал�
 test('markdown: punctuation-spacing не трогает код и ссылки и соседство с ними', () => {
   const text = '`a , b` `x` . ( `x` ) сүз ,`x` [сүз](/a) . <br> , ( <br> )\n\n```\nсүз , ( a )\n```\n';
   assert.deepEqual(lint(text, { format: 'markdown', only: ['punctuation-spacing'] }), []);
+});
+
+test('400 КБ из «1га » проверяются быстро и все находятся', { timeout: 30_000 }, () => {
+  const count = 100_000;
+  const start = performance.now();
+  assert.equal(lint('1га '.repeat(count), { only: ['numeral-suffix'] }).length, count);
+  assert.ok(performance.now() - start < 3000);
+});
+
+// «да» в конце нужно: без подходящих букв в строке регулярное выражение не перебирает позиции.
+test('400 КБ цифр проверяются быстро', () => {
+  const start = performance.now();
+  lint(`${'1'.repeat(400_000)} да`, { only: ['numeral-suffix'] });
+  assert.ok(performance.now() - start < 3000);
+});
+
+test('numeral-suffix: error с заменой, но без автоисправления', () => {
+  const [f] = lint('1945га', { only: ['numeral-suffix'] });
+  assert.deepEqual([f?.severity, f?.text, f?.suggestion, f?.fixable], ['error', '1945га', '1945гә', undefined]);
+  assert.equal(fix('1945га'), '1945га');
 });
 
 test('неизвестное правило — ошибка', () => {
