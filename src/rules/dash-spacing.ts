@@ -1,4 +1,5 @@
 import { FILLER } from '../mask.ts';
+import { HAS_WORD, ROMAN_MARKER } from '../tatar.ts';
 import type { Rule } from '../types.ts';
 
 // Перенос строки пробелом не считается.
@@ -6,11 +7,6 @@ const SPACE = '[ \\t\\u00A0\\u2009\\u202F]';
 
 // Закрывающая кавычка: «Мин бит— » — оборванная реплика. Прямые и “ перед словом — открывающие.
 const CLOSING = `(?:[»”’]|["'“‘](?![\\p{L}\\p{N}]))`;
-
-// Слово из двух и более букв; комбинируемые знаки буквами не считаются.
-const HAS_WORD = /(?:\p{L}\p{M}*){2}/u;
-// Римская нумерация пункта («ii)») словом не считается.
-const ROMAN_MARKER = /^\s*[ivxl]+[.)]/iu;
 
 /** Где в строке кончается первое слово; Infinity, если слов нет. */
 function firstWordEnd(line: string): number {
