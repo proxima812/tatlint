@@ -10,11 +10,18 @@ const TO_FRONT: Record<string, string> = { а: 'ә', ы: 'е' };
 const TO_BACK: Record<string, string> = { ә: 'а', е: 'ы' };
 
 /**
+ * Основы, которые выглядят твёрдыми, но принимают мягкий аффикс. Общего признака нет,
+ * поэтому слово добавляется только по данным об употреблении (docs/rules.md).
+ */
+const SOFT_EXCEPTIONS = /^фирка$/iu;
+
+/**
  * Судим только об основах, где ряд однозначен. «е», «и», «э», «я», «ю», «ь» встречаются
  * в заимствованиях обоих рядов («университетлар», «рольләр»), поэтому сами по себе не считаются.
  */
 function harmonyOf(stem: string): 'front' | 'back' | undefined {
   const s = stem.toLowerCase();
+  if (SOFT_EXCEPTIONS.test(s)) return undefined;
   if (/[әөү]/.test(s) && !/[аоуыяюёь]/.test(s)) return 'front';
   // «китап», «депутат»: «и» и «е» перед твёрдой последней гласной ничего не меняют.
   if (/[аоуы][^аоуыеи]*$/.test(s) && !/[әөүэяюёь]/.test(s)) return 'back';
