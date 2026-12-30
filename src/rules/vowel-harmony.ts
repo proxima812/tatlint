@@ -34,11 +34,12 @@ function harmonyOf(stem: string): 'front' | 'back' | undefined {
 }
 
 /**
- * «гастролләр»: чаще потерян мягкий знак («гастрольләр»), чем перепутан аффикс («журналлар»).
- * По форме это не отличить, поэтому замену не подсказываем.
+ * «гастролләр», «шигырләр»: мог быть потерян мягкий знак («гастрольләр», «шигырьләр»),
+ * а мог быть перепутан аффикс («журналлар», «җырлар»). По форме это не отличить,
+ * поэтому после «л» и «р» замену не подсказываем.
  */
 function mayHaveLostSoftSign(stem: string, actual: 'front' | 'back'): boolean {
-  return actual === 'front' && /л$/iu.test(stem);
+  return actual === 'front' && /[лр]$/iu.test(stem);
 }
 
 export const vowelHarmony: Rule = {
