@@ -11,16 +11,24 @@ $ echo 'Ул "Идел"дә биш китапләр укыган' | tatlint -
 
 ## Запуск
 
-Нужен Node.js 22.18 или новее. В npm пакета пока нет.
+Нужен Node.js 22.18 или новее.
 
 ```sh
-git clone https://github.com/proxima812/tatlint.git
-cd tatlint && npm ci && npm run build
-node dist/cli.js текст.md
-node dist/cli.js --fix текст.md
+npm install --global tatlint
+tatlint текст.md
+tatlint --fix текст.md
 ```
 
-Все параметры: `node dist/cli.js --help`. Правила и их источники: [docs/rules.md](docs/rules.md).
+В коде:
+
+```js
+import { lint, fix } from 'tatlint';
+
+lint('китапләр')[0].suggestion; // 'китаплар'
+fix('Ул "Идел" журналын укый'); // 'Ул «Идел» журналын укый'
+```
+
+Все параметры: `tatlint --help`. Правила и их источники: [docs/rules.md](docs/rules.md).
 
 Это не проверка орфографии по словарю: tatlint сообщает только об ошибках, которые видны по правилам.
 
