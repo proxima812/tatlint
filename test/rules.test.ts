@@ -85,6 +85,23 @@ const invalid: [string, string, string | null][] = [
   // Незакрытая скобка не отключает правило.
   ['foreign-letters', '(баш. сүзе\nшәһәр ҡала', null],
   ['foreign-letters', '(баш. ҡала', null],
+  ['foreign-letters', '(баш. Өфө, татар. ҡала)', null],
+  // Помета в конце строки освобождает только свою строку и только после предыдущей отдельной пометы.
+  ['foreign-letters', 'ҡала\n144 с. (чув.)', null],
+  ['foreign-letters', '144 с. (чув.)\nҡала', null],
+  ['foreign-letters', 'ҡала (рус.)', null],
+  ['foreign-letters', 'ҡала (тат.)', null],
+  // «Каз.:» — город издания, а не помета.
+  ['foreign-letters', 'Повесть. — Каз.: ҡала, 1999. (рус.)', null],
+  ['foreign-letters', 'ҡала — 1 б. (рус.) Китап. — 2 б. (чув.)', null],
+  ['foreign-letters', 'ҡала — 1 б. (татар.) Китап. — 2 б. (чув.)', null],
+  ['foreign-letters', 'Ӑҫта (чув.). — 144 с. (рус.)', null],
+  // Помета в середине строки и обычное слово в скобках строку не освобождают.
+  ['foreign-letters', 'Ул ҡалада (баш.) яши', null],
+  ['foreign-letters', 'ҡала (чув.) — 144 с.', null],
+  ['foreign-letters', 'ҡала (башы)', null],
+  ['foreign-letters', 'ҡала (эшнең башы, баш.)', null],
+  ['foreign-letters', 'ҡала (чув.)..', null],
   ['foreign-letters', '(баш. сүзе\nҡала)', null],
   // «баш» не в начале части скобок — обычное слово.
   ['foreign-letters', '(эшнең башы — баш. ҡала)', null],
@@ -222,6 +239,12 @@ const valid: [string, string][] = [
   ['foreign-letters', '(рус. Уфа; башк. Өфө ҡалаһы, 1574), (укр. Київ, Львів)'],
   ['foreign-letters', '(баш. Өфө (иҫке исеме) ҡалаһы)'],
   ['foreign-letters', '(тат. Уфа, баш. Өфө ҡалаһы)'],
+  // Отдельная помета в конце библиографической записи.
+  ['foreign-letters', 'Евгений Турхан.\n- Ӑҫта эсӗ, юратӑвӑм?: суйласа илнисем. — Шупашкар: Ҫӗнӗ Вӑхӑт, 2008. — 144 с. (чув.)'],
+  ['foreign-letters', 'Ҫӗнӗ Вӑхӑт (чув.)\r\nҪӗнӗ Вӑхӑт ( чув. ) . \r\nҪӗнӗ Вӑхӑт (чуаш.).'],
+  ['foreign-letters', 'Өфө (башк.)\nАлматы (Казакъча.)\nӨфө (БАШ.)\u00A0'],
+  ['foreign-letters', 'Китап. — 1 б. (рус.) Ҫӗнӗ Вӑхӑт. — 144 с. (чув.)'],
+  ['foreign-letters', '(чув. Шупашкар, Ҫӗрпӳ) шәһәре'],
   ['mixed-script', 'SMSлар, WhatsAppта, XXнче, Xнчы, IT-компания'],
   ['mixed-script', 'Башка\u0301н, термостағы, қазақ'],
   ['mixed-script', 'SMSлаи\u0306, WhatsAppе\u0308'],
@@ -312,6 +335,15 @@ test('missing-letters: длинные строки проверяются быс
   lint('куп'.repeat(100_000), { only: ['missing-letters'] });
   lint('куп '.repeat(100_000), { only: ['missing-letters'] });
   assert.ok(performance.now() - start < 3000);
+});
+
+test('foreign-letters: длинные строки с пометами и скобками проверяются быстро', () => {
+  const start = performance.now();
+  for (const piece of ['ҡ (чув.) ', '(чув.)', '(баш. ҡ) ', '( ', '(чув.)' + ' '.repeat(1000) + 'ҡ']) {
+    lint(piece.repeat(piece.length > 100 ? 300 : 50_000), { only: ['foreign-letters'] });
+  }
+  lint(`(чув.)${' '.repeat(300_000)}ҡ`, { only: ['foreign-letters'] });
+  assert.ok(performance.now() - start < 5000);
 });
 
 test('markdown: код, ссылки и front matter не проверяются', () => {

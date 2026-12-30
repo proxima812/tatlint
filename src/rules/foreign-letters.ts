@@ -5,18 +5,42 @@ const FOREIGN = /[ҡҙҫғқұіҠҘҪҒҚҰІ]/g;
 
 /** Пометы языков, в алфавите которых есть эти буквы: сокращения с точкой и полные формы. */
 const OWN =
-  '(?:баш|башк|каз|казакъ|казах|кырг|уйг|үзб|таҗ|каракалп|чуаш|укр|бел)\\.' +
+  '(?:баш|башк|каз|казакъ|казах|кырг|уйг|үзб|таҗ|каракалп|чув|чуаш|укр|бел)\\.' +
   '|(?:башкортча|казакъча|казахча|кыргызча|уйгурча|үзбәкчә|таҗикча|каракалпакча|чуашча|украинча|белорусча)';
 
 /** Пометы других языков: на них цитата заканчивается. */
 const OTHER =
-  '(?:тат|рус|ингл|алм|нем|фр|франц|исп|гар|гарәп|фарс|төр|лат|грек|кыт|яп|ит|пол|чеш|мар|удм|морд)\\.' +
+  '(?:тат|татар|рус|ингл|алм|нем|фр|франц|исп|гар|гарәп|фарс|төр|лат|грек|кыт|яп|ит|пол|чеш|мар|удм|морд)\\.' +
   '|(?:татарча|русча|инглизчә|алманча|французча|гарәпчә|фарсыча|төрекчә|латинча)';
 
 const TOKEN = new RegExp(
   `[()\\n]|(?<![\\p{L}\\p{M}])(?:(?<own>${OWN})|${OTHER})(?![\\p{L}\\p{M}])`,
   'giu',
 );
+
+/** Отдельная помета, «(чув.)», или конец строки. */
+const LABEL = new RegExp(`\\n|\\([ \\u00A0]*(?:(?<own>${OWN})|${OTHER})[ \\u00A0]*\\)`, 'giu');
+
+/** После пометы до конца строки только пробелы и точка. */
+const LINE_END = /[ \t\u00A0\r]*(?:\.[ \t\u00A0\r]*)?(?![^\n])/y;
+
+/**
+ * Записи библиографии: «Ҫӗнӗ Вӑхӑт. — 144 с. (чув.)». Помета в конце строки относится к тексту перед ней —
+ * от начала строки или от предыдущей отдельной пометы. Один проход по тексту.
+ */
+function labelledEntries(text: string): [start: number, end: number][] {
+  const found: [number, number][] = [];
+  let from = 0;
+  for (const m of text.matchAll(LABEL)) {
+    const end = m.index + m[0].length;
+    if (m.groups?.['own']) {
+      LINE_END.lastIndex = end;
+      if (LINE_END.test(text)) found.push([from, m.index]);
+    }
+    from = end;
+  }
+  return found;
+}
 
 /** Помета открывает часть скобок: перед ней «(», «,» или «;». Иначе это обычное слово («баш.»). */
 function startsPart(text: string, at: number): boolean {
@@ -27,7 +51,7 @@ function startsPart(text: string, at: number): boolean {
 
 /**
  * Цитаты в скобках после пометы языка: «(рус. Уфа, баш. Өфө)». Скобки должны закрыться в той же строке.
- * Возвращает промежутки по возрастанию начала. Один проход по тексту.
+ * Один проход по тексту.
  */
 function quotations(text: string): [start: number, end: number][] {
   const found: [number, number][] = [];
@@ -49,7 +73,7 @@ function quotations(text: string): [start: number, end: number][] {
       open.pop();
     }
   }
-  return found.sort((a, b) => a[0] - b[0]);
+  return found;
 }
 
 export const foreignLetters: Rule = {
@@ -58,7 +82,7 @@ export const foreignLetters: Rule = {
   description: 'Буквы башкирского или казахского алфавита',
   source: 'Татарский кириллический алфавит; docs/rules.md#foreign-letters',
   *check(text) {
-    const quoted = quotations(text);
+    const quoted = [...quotations(text), ...labelledEntries(text)].sort((a, b) => a[0] - b[0]);
     let next = 0;
     let quotedUntil = 0;
     for (const m of text.matchAll(WORD)) {
